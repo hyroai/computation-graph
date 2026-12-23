@@ -1,5 +1,4 @@
 import dataclasses
-import functools
 from typing import Callable, Dict, FrozenSet, Iterable, Optional, Tuple
 
 import gamla
@@ -24,10 +23,27 @@ def get_all_nodes_with_filter(
     if filter_nodes is not None:
         f = opt_gamla.compose_left(f, frozenset, opt_gamla.filter(filter_nodes))
 
-    return functools.cache(opt_gamla.compose_left(f, frozenset))
+    return opt_gamla.compose_left(f, frozenset)
 
 
 get_all_nodes = get_all_nodes_with_filter(None)
+
+
+def nodes_in_edges(
+    nodes: Iterable[base_types.ComputationNode],
+    edges: Iterable[base_types.ComputationEdge],
+) -> FrozenSet[base_types.ComputationNode]:
+    """Which of `nodes` appear in `edges`, without building the node set of `edges`."""
+    nodes = frozenset(nodes)
+    found = set()
+    for edge in edges:
+        if edge.destination in nodes:
+            found.add(edge.destination)
+        if edge.args:
+            found.update(arg for arg in edge.args if arg in nodes)
+        elif edge.source in nodes:
+            found.add(edge.source)
+    return frozenset(found)
 
 
 # TODO(nitzo): Rethink the API here.

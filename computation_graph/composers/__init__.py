@@ -294,28 +294,24 @@ def _infer_composition_edges(
     unbound_signature = graph.unbound_signature(
         graph.get_incoming_edges_for_node(destination.edges)
     )
-    source_nodes = (
-        graph.get_all_nodes(source.edges)
+    open_signatures = {}
+    for node in graph.get_all_nodes(destination.edges):
+        node_signature = unbound_signature(node)
+        if key in node_signature.kwargs or (
+            key is None and signature.is_unary(node_signature)
+        ):
+            open_signatures[node] = node_signature
+    # Do not add edges to nodes from source that are already present in destination (cycle).
+    already_in_source = (
+        graph.nodes_in_edges(open_signatures, source.edges)
         if isinstance(source, GraphType)
         else frozenset()
     )
-    skip_cycle_check = isinstance(source, base_types.ComputationNode)
-    new_edges = set()
-    # The connectable-node set is order-independent (result is a frozenset), so we
-    # can iterate the cached node set instead of rescanning the edges.
-    for node in graph.get_all_nodes(destination.edges):
-        node_signature = unbound_signature(node)
-        if not (
-            key in node_signature.kwargs
-            or (key is None and signature.is_unary(node_signature))
-        ):
-            continue
-        # Do not add edges to nodes from source that are already present in destination (cycle).
-        if not skip_cycle_check and node in source_nodes:
-            continue
-        new_edges.add(
-            try_connect(destination=node, unbound_destination_signature=node_signature)
-        )
+    new_edges = {
+        try_connect(destination=node, unbound_destination_signature=node_signature)
+        for node, node_signature in open_signatures.items()
+        if node not in already_in_source
+    }
     if not new_edges:
         raise AssertionError(
             f"Cannot compose, destination signature does not contain key '{key}'"
