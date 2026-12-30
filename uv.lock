@@ -78,7 +78,7 @@ wheels = [
 
 [[package]]
 name = "computation-graph"
-version = "81"
+version = "80"
 source = { editable = "." }
 dependencies = [
     { name = "gamla" },
